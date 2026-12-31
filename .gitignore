@@ -1,0 +1,16 @@
+/amem
+/.zig-cache/
+/zig-out/
+*.o
+*.dSYM/
+.DS_Store
+.env*
+*.db*
+*.sqlite*
+*.jsonl
+*.safetensors
+model/
+backups/
+imports/
+config.json
+notes/
