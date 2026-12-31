@@ -5,11 +5,12 @@ const sync = @import("sync.zig");
 const hooks = @import("hooks.zig");
 const vector = @import("vector.zig");
 const search = @import("search.zig");
+const jev = @import("jev.zig");
 const Str = u.Str;
 const eq = u.eq;
 const usage =
     \\amem — shared project memory
-    \\  scope | scopes | status | index
+    \\  scope | scopes | status | index | jev-check
     \\  context | hook SOURCE | sync | exchange
     \\  add [--global] [--from SOURCE] 'note'
     \\  forget [--global] ID
@@ -22,6 +23,7 @@ fn run(args: []const [*:0]const u8) !void {
     try u.start();
     const cmd = std.mem.span(args[0]);
     if (eq(cmd, "hook") and args.len == 2) return hooks.run(std.mem.span(args[1]));
+    if (eq(cmd, "jev-check") and args.len == 1) return jev.check();
     const add = eq(cmd, "add");
     const find = eq(cmd, "search");
     const recent = eq(cmd, "recent");
@@ -90,6 +92,7 @@ fn run(args: []const [*:0]const u8) !void {
     } else if (eq(cmd, "status")) {
         u.line(u.fmt("Scope {s}", .{project}));
         try db.status();
+        u.line(u.fmt("Jev handoffs {s}, search reranking {s}", .{ if (jev.enabled("classify")) "on" else "off", if (jev.enabled("rerank")) "on" else "off" }));
         u.line(if (vector.available()) "Model Potion 8M (256 dimensions)" else "Model unavailable (keyword search only)");
     } else if (eq(cmd, "index")) {
         if (!vector.available()) return error.ModelUnavailable;

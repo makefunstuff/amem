@@ -263,6 +263,6 @@ test "normalization, Unicode boundaries, and sensitive strings" {
 }
 
 pub fn validSource(source: Str) bool {
-    for ([_]Str{ "pi", "codex", "claude", "agy", "gemini", "grok", "opencode", "vibe", "omp", "dsh", "project", "manual" }) |name| if (eq(source, name)) return true;
+    for ([_]Str{ "pi", "codex", "claude", "agy", "gemini", "grok", "opencode", "vibe", "omp", "qwen", "dsh", "project", "manual" }) |name| if (eq(source, name)) return true;
     return false;
 }

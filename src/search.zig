@@ -64,6 +64,15 @@ fn nearest(scope: Str, q: Str, n: usize) ![]Hit {
     return hits.items[0..@min(n, hits.items.len)];
 }
 pub fn lookup(scope: Str, query: Str, n: usize, mode: Mode) ![]db.Note {
+    const jev = @import("jev.zig");
+    const q = try u.clean(query);
+    if (mode != .hybrid or !jev.enabled("rerank") or !jev.eligible(q)) return localLookup(scope, q, n, mode);
+    const rows = try localLookup(scope, q, @max(n, jev.count), mode);
+    jev.rerank(scope, q, rows);
+    return rows[0..@min(rows.len, n)];
+}
+// Prompt-derived terms must stay local, including when hosted ranking is enabled.
+pub fn localLookup(scope: Str, query: Str, n: usize, mode: Mode) ![]db.Note {
     const q = u.prefix(try u.clean(query), 4000);
     if (mode == .keyword or !vector.available()) {
         if (mode == .semantic) return error.ModelUnavailable;

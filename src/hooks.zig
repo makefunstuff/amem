@@ -17,7 +17,7 @@ const guide =
 ;
 pub fn context(project: Str, prompt: Str) !Str {
     const words = try search.terms(u.prefix(prompt, 4000), true);
-    const ranked: []const db.Note = if (words.len == 0) &.{} else try search.lookup(project, words, 3, .hybrid);
+    const ranked: []const db.Note = if (words.len == 0) &.{} else try search.localLookup(project, words, 3, .hybrid);
     const notes = try db.recent(project, "note", 6);
     const handoffs = try db.recent(project, "handoff", 3);
     const shared = try db.recent(u.global, "note", 2);

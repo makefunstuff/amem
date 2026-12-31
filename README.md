@@ -47,6 +47,7 @@ Restart the selected clients. In Codex, review the four commands ending in `amem
 | `grok` | User rules and memory_v2 off. Uses compatible Claude hooks if configured. Prompt context support varies by event |
 | `omp` | Oh My Pi extension for the default profile. Keep the built-in memory backend off |
 | `vibe` | Mistral Vibe pre_agent and post_agent hooks |
+| `qwen` | Qwen Code prompt, stop and subagent hooks. Disables managed auto memory, dreaming and team memory sync |
 | `dsh` | DeepSeek Harness user instructions for explicit CLI use |
 
 The script backs up changed files under `~/.local/share/amem/backups/` and records newly created paths in `new-files.txt`. To roll back, restore the desired settings from those backups and remove the corresponding new files. Review any later edits before restoring. Settings files should use ordinary JSON and simple TOML tables.
@@ -85,6 +86,28 @@ Manual notes persist until forgotten. The filter rejects common credential patte
 The downloader uses curl and checks SHA-256 digests for a pinned [Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M) tokenizer and weights, about 30 MB. Use `./model.sh --check` to verify local files without a network request. Install the model on each machine that needs semantic search.
 
 The CLI approximates BERT WordPiece tokenization and normalizes the sum of the distilled token vectors. SQLite stores one 256-dimensional float vector per entry. Search ranks in-scope vectors by cosine similarity and combines them with FTS5 matches using reciprocal rank fusion. This model is English-oriented. Identifiers, exact terminology and other languages often benefit from keyword search. Without a local model, the default search uses FTS5.
+
+### Optional Jev classification and reranking
+
+Jev is a hosted classifier. Both features default to off. To opt in on one computer, merge the following object into `~/.config/amem/config.json`. Set `key_file` to the path of an existing OMP Pass key relative to your home directory. Use a regular file owned by you with mode `0600`. Keep the key outside the checkout.
+
+```json
+{
+  "jev": {
+    "key_file": ".config/amem/provider.key",
+    "classify": true,
+    "rerank": true
+  }
+}
+```
+
+- `classify` asks Jev whether to keep an eligible automatic handoff, up to 800 characters. Explicit saves bypass the classifier.
+- `rerank` applies to explicit default project searches, including tool calls to `amem search`. It can send up to 200 characters of the query and up to 240 characters each from two to six eligible local matches. Only those matches can change order. A manually saved note can be a candidate.
+- Automatic prompt recall, global preferences, excluded scopes, and searches with `--all`, `--global`, `--keyword` or `--semantic` stay out of Jev requests. Embeddings always run locally.
+
+The filter rejects common credentials, addresses, private markers and long identifiers. It can miss sensitive information. Leave Jev disabled for private notebooks. Requests use `/usr/bin/curl` over HTTPS to `cloud.stencil.so/v1/systemone` with a three-second timeout. The key travels in the authorization header. The notebook and SSH sync never store that header. If the key, client or service is unavailable, the usual local capture and search rules apply.
+
+Run `amem jev-check` to test the enabled features using synthetic data. Use `AMEM_LOCAL_ONLY=1 amem search 'build steps'` to skip Jev for one command. This switch has no effect on separately configured SSH sync.
 
 ## Project boundaries and privacy
 

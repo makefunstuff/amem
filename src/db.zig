@@ -170,6 +170,9 @@ pub fn save(scope: Str, source: Str, body: Str, handoff: bool) !Str {
         }
         if ((try std.unicode.utf8CountCodepoints(text)) < 35) return "";
         text = u.prefix(text, 800);
+        // Decide before taking SQLite's write lock. Explicit saves never depend on inference.
+        const jev = @import("jev.zig");
+        if (jev.enabled("classify") and !u.contains(u.get(u.cfg, "exclude"), scope) and jev.eligible(normalized) and !jev.retain(text)) return "";
     }
     if (text.len == 0 or u.prefix(text, 4000).len != text.len) return error.BadNoteLength;
     try multi("BEGIN IMMEDIATE");

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 apply=no
 if [ "${1-}" = --apply ]; then apply=yes; shift; fi
 if [ "$#" = 0 ]; then
-    echo "Usage: ./install.sh [--apply] claude codex pi agy gemini grok opencode vibe omp dsh"
+    echo "Usage: ./install.sh [--apply] claude codex pi agy gemini grok opencode vibe omp dsh qwen"
     exit 2
 fi
 command -v jq >/dev/null || { echo "Install jq first." >&2; exit 1; }
@@ -72,10 +72,12 @@ json_hooks() {
         if type!="object" then error("Expected settings object") else . end |
         (if ($binary|test("^[A-Za-z0-9_./+-]+$")) then $binary else ($binary|@sh) end) as $path |
         ($path+" hook "+$agent) as $cmd |
-        {type:"command",command:$cmd,timeout:(if $agent=="gemini" then 6000 else 6 end)} as $h |
+        {type:"command",command:$cmd,timeout:(if $agent=="gemini" or $agent=="qwen" then 6000 else 6 end)} as $h |
         if $agent=="agy" then .amem={PreInvocation:[$h],Stop:[$h]}
         else
           (if $agent=="claude" then .autoMemoryEnabled=false
+           elif $agent=="qwen" then .memory.enableManagedAutoMemory=false | .memory.enableManagedAutoDream=false |
+             .memory.enableTeamMemory=false | .memory.enableTeamMemorySync=false
            elif $agent=="gemini" then .experimental.autoMemory=false
            else . end) |
           (if $agent=="gemini" then ["BeforeAgent","AfterAgent"] else
@@ -138,6 +140,7 @@ for agent do
                 apply_change
             fi ;;
         omp) rules .omp/agent/AGENTS.md; copy_adapter .omp/agent/extensions/amem.ts adapters/omp.ts ;;
+        qwen) rules .qwen/QWEN.md; json_hooks .qwen/settings.json ;;
         dsh) rules .dsh/AGENTS.md ;;
         *) echo "Unknown agent $agent" >&2; exit 2 ;;
     esac

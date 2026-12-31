@@ -8,7 +8,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 HOME="$dir"
 export HOME
-unset AMEM_OFF GROK_HOOK_EVENT
+unset AMEM_OFF AMEM_LOCAL_ONLY GROK_HOOK_EVENT
 mkdir -p "$HOME/Work/demo" "$HOME/Work/other" "$HOME/.local/share/amem" "$HOME/.config/amem"
 cd "$HOME/Work/demo"
 test "$("$bin" scope)" = project:demo
@@ -26,7 +26,7 @@ test -z "$("$bin" search engine)"
 if "$bin" forget "$id" 2>/dev/null; then exit 1; fi
 "$bin" add 'Sourdough bread needs flour and water.' >/dev/null
 cd ../demo
-for name in pi codex claude grok opencode omp; do
+for name in pi codex claude grok opencode omp qwen; do
     echo '{"hook_event_name":"UserPromptSubmit","prompt":"engine"}' | "$bin" hook "$name" | grep -q "$id"
 done
 echo '{"hookEventName":"PreInvocation"}' | "$bin" hook agy | grep -q injectSteps
@@ -74,3 +74,19 @@ fi
 test -z "$("$bin" search --keyword engine)"
 "$bin" status | grep -q 'note 2'
 echo 'Deletion passed'
+cfg="$HOME/.config/amem/config.json"
+printf '%s\n' '{"jev":{"classify":true,"rerank":true,"key_file":"absent.key"}}' > "$cfg"
+"$bin" status | grep -q 'Jev handoffs on, search reranking on'
+AMEM_LOCAL_ONLY=1 "$bin" status | grep -q 'Jev handoffs off, search reranking off'
+if "$bin" jev-check 2>"$dir/error"; then exit 1; fi
+grep -q JevKeyFile "$dir/error"
+echo '{"hook_event_name":"Stop","last_assistant_message":"The gearshift and steering wheel passed a second test."}' | "$bin" hook qwen
+"$bin" search gearshift | grep -q 'qwen@'
+"$bin" search -n 1 gearshift > "$dir/ranked"
+AMEM_LOCAL_ONLY=1 "$bin" search -n 1 gearshift > "$dir/local"
+cmp "$dir/ranked" "$dir/local"
+touch "$HOME/absent.key"
+chmod 644 "$HOME/absent.key"
+if "$bin" jev-check 2>"$dir/error"; then exit 1; fi
+grep -q JevKeyPermissions "$dir/error"
+echo 'Optional Jev settings, key permissions and local fallback passed'

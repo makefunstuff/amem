@@ -8,7 +8,7 @@ amem: $(wildcard src/*.zig src/*.h)
 	$(ZIG) build-exe src/main.zig -I src -lc -lsqlite3 -O $(MODE) -femit-bin=amem
 
 test: amem
-	$(ZIG) test src/common.zig -O ReleaseSafe -I src -lc -lsqlite3
+	$(ZIG) test src/jev.zig -O ReleaseSafe -I src -lc -lsqlite3
 	./test.sh
 
 .PHONY: install
