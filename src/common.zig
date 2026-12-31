@@ -245,3 +245,8 @@ test "normalization, Unicode boundaries, and sensitive strings" {
     try std.testing.expect(sensitive("password: example"));
     try std.testing.expect(!sensitive("Run tests in the engine directory."));
 }
+
+pub fn validSource(source: Str) bool {
+    for ([_]Str{ "pi", "codex", "claude", "agy", "gemini", "grok", "opencode", "vibe", "omp", "dsh", "project", "manual" }) |name| if (eq(source, name)) return true;
+    return false;
+}

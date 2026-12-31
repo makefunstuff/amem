@@ -1,5 +1,5 @@
 ZIG ?= zig
-MODE ?= ReleaseFast
+MODE ?= ReleaseSmall
 
 .PHONY: all test
 all: amem
