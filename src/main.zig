@@ -1,6 +1,8 @@
 const std = @import("std");
 const u = @import("common.zig");
 const db = @import("db.zig");
+const sync = @import("sync.zig");
+const hooks = @import("hooks.zig");
 const vector = @import("vector.zig");
 const search = @import("search.zig");
 const Str = u.Str;
@@ -8,6 +10,7 @@ const eq = u.eq;
 const usage =
     \\amem — shared project memory
     \\  scope | scopes | status | index
+    \\  context | hook SOURCE | sync | exchange
     \\  add [--global] [--from SOURCE] 'note'
     \\  forget [--global] ID
     \\  recent [--global] [-n COUNT]
@@ -18,6 +21,7 @@ fn run(args: []const [*:0]const u8) !void {
     if (args.len == 0 or eq(std.mem.span(args[0]), "--help") or eq(std.mem.span(args[0]), "help")) return u.line(usage);
     try u.start();
     const cmd = std.mem.span(args[0]);
+    if (eq(cmd, "hook") and args.len == 2) return hooks.run(std.mem.span(args[1]));
     const add = eq(cmd, "add");
     const find = eq(cmd, "search");
     const recent = eq(cmd, "recent");
@@ -76,6 +80,9 @@ fn run(args: []const [*:0]const u8) !void {
     if (eq(cmd, "scope")) return u.line(project);
     try db.open();
     defer db.close();
+    if (eq(cmd, "sync")) return sync.sync();
+    if (eq(cmd, "exchange")) return sync.exchange();
+    if (eq(cmd, "context")) return u.line(try hooks.context(project, ""));
     if (eq(cmd, "scopes")) {
         const s = try db.query("SELECT scope,count(*) FROM notes WHERE kind!='deleted' GROUP BY scope ORDER BY 2 DESC", .{});
         defer s.close();

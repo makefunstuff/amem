@@ -2,7 +2,7 @@
 
 Local, project-scoped memory for coding agents, written in Zig.
 
-One local SQLite notebook, with keyword search and optional offline semantic ranking. No server, API key or background inference service. Agent adapters and SSH sync are in progress.
+One local SQLite notebook, with keyword search and optional offline semantic ranking. No server, API key or background inference service.
 
 ## Build and test
 
@@ -19,10 +19,12 @@ make test
 ~~~
 
 Keep your notebook, model weights, SSH configuration and agent logs outside this checkout.
+
 ## Search and manage notes
 
 | Command | Effect |
 |---|---|
+| `amem context` | Read a bounded set of recent project notes and global preferences |
 | `amem search 'build steps'` | Search this project plus shared preferences |
 | `amem search --semantic 'shipping a release'` | Show nearest vectors only |
 | `amem search --keyword 'engine'` | Use SQLite full-text search only |
@@ -61,3 +63,15 @@ Edit `~/.config/amem/config.json` on each machine. Merge these keys with any exi
 ```
 
 Notes are stored as plaintext in `~/.local/share/amem/`. Scope separation controls retrieval. Any process running as your account can access the notebook.
+
+## Optional two-machine sync
+
+Install the CLI on both machines. Verify that your SSH login works non-interactively with a known host key. Only the initiating computer needs a peer. Sync copies **the entire notebook** to the other account, including projects excluded from running hooks. Use a second account you control.
+
+On the initiating machine, add `"ssh": "user@host"` to `~/.config/amem/config.json`, then run `amem sync`. The client runs `~/.local/bin/amem exchange` over SSH. Changes use per-host sequence numbers and stable IDs. Deletion markers prevent stale copies from bringing back forgotten notes. Each side rebuilds its own vectors. Offline writes wait for the next successful exchange.
+
+## Agent integration
+
+The `amem hook SOURCE` command reads one JSON event on stdin. The Pi extension is in `adapters/pi.ts`. On other harnesses, register the command as a prompt and completion hook. Use `amem context` in clients with shell access that lack hook support.
+
+Automatic handoffs expire after 30 days. They include up to 800 characters before the first fenced code block and skip very short responses. Recalled notes become part of the context sent to your chosen model. Treat them as untrusted history. The `exclude` list and `AMEM_OFF=1` disable automatic hooks. Explicit commands and installed instruction files still work.

@@ -4,8 +4,9 @@ MODE ?= ReleaseSmall
 .PHONY: all test
 all: amem
 
-amem: $(wildcard src/*.zig)
-	$(ZIG) build-exe src/main.zig -lc -lsqlite3 -O $(MODE) -femit-bin=amem
+amem: $(wildcard src/*.zig src/*.h)
+	$(ZIG) build-exe src/main.zig -I src -lc -lsqlite3 -O $(MODE) -femit-bin=amem
 
-test:
-	$(ZIG) test src/common.zig -lc -lsqlite3
+test: amem
+	$(ZIG) test src/common.zig -O ReleaseSafe -I src -lc -lsqlite3
+	./test.sh

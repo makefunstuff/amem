@@ -8,7 +8,7 @@ pub const c = @cImport({
     @cInclude("sys/file.h");
     @cInclude("sys/mman.h");
     @cInclude("time.h");
-    @cInclude("regex.h");
+    @cInclude("regex_size.h");
     @cInclude("fcntl.h");
 });
 pub const Str = []const u8;
@@ -162,10 +162,11 @@ pub fn clean(s: Str) !Str {
 }
 pub fn sensitive(s: Str) bool {
     const pattern = "-----BEGIN [^-]*PRIVATE KEY|(^|[^a-z0-9])(bearer|basic)[[:space:]]+[^[:space:]]{8,}|(https?|ssh|postgres(ql)?|mysql|redis|mongodb)://[^ /]*@|(^|[^a-z0-9])(sk[-_]|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|AKIA|ASIA|AIza|eyJ)[a-z0-9_.-]{10,}|(password|passwd|passphrase|secret|token|credential|api[-_ ]?key|private[-_ ]?key|authorization|cookie|signature|access[-_ ]?key|client[-_ ]?secret)[a-z0-9_-]*[ \"'\x60]*([:=]|is |[[:space:]]+[^[:space:]]{8,})|[A-Za-z0-9_+/=-]{48,}";
-    var re: c.regex_t = undefined;
-    if (c.regcomp(&re, pattern, c.REG_EXTENDED | c.REG_ICASE | c.REG_NOSUB) != 0) return true;
-    defer c.regfree(&re);
-    return c.regexec(&re, z(s).ptr, 0, null, 0) == 0;
+    var storage: [c.amem_regex_size]u8 align(c.amem_regex_align) = undefined;
+    const re: *c.regex_t = @ptrCast(&storage);
+    if (c.regcomp(re, pattern, c.REG_EXTENDED | c.REG_ICASE | c.REG_NOSUB) != 0) return true;
+    defer c.regfree(re);
+    return c.regexec(re, z(s).ptr, 0, null, 0) == 0;
 }
 pub fn touch() void {
     if (str(cfg, "ssh").len == 0) return;
