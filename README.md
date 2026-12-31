@@ -2,7 +2,9 @@
 
 Local, project-scoped memory for coding agents, written in Zig.
 
-One local SQLite notebook, with keyword search and optional offline semantic ranking. No server, API key or background inference service.
+Save a decision in one coding agent and recall it from another in the same project. Each machine has a local SQLite notebook. Keyword search works immediately. A small optional model adds offline semantic search. Two computers can sync over SSH.
+
+The executable needs SQLite with FTS5. It runs without a language runtime, inference service or API key.
 
 ## Build and test
 
@@ -11,14 +13,49 @@ Use Zig 0.15.2 or 0.16.0, Git, Make, and system SQLite with its development head
 ~~~sh
 make
 make test
-./amem scope
-./amem add "The release build runs from the engine directory."
-./amem search release
-./amem recent
-./amem status
+make install
+export PATH="$HOME/.local/bin:$PATH"
+
+amem scope
+amem add "The release build runs from the engine directory."
+amem search release
+amem recent
+amem status
 ~~~
 
-Keep your notebook, model weights, SSH configuration and agent logs outside this checkout.
+The install target replaces `~/.local/bin/amem`. The tests use temporary homes and synthetic data. With the optional model installed, they also check that a query can find an entry without any matching keywords.
+
+## Connect agents
+
+Install `jq` for the setup script. Preview the changes first. Select only the agents you use.
+
+~~~sh
+./install.sh claude codex pi agy
+./install.sh --apply claude codex pi agy
+~~~
+
+Restart the selected clients. In Codex, review the four commands ending in `amem hook codex` under `/hooks`. The installer never approves hooks. Pi also supports `/reload`.
+
+| Installer argument | Integration |
+|---|---|
+| `claude` | Prompt, stop and subagent hooks. Turns off automatic memory |
+| `codex` | Prompt, stop and subagent hooks. Turns off native memory generation, use and external import |
+| `pi` | Extension with prompt recall, settled response capture and two memory tools |
+| `agy` | Antigravity CLI PreInvocation and Stop. Reads the tail of the matching conversation to find a completed final answer |
+| `gemini` | BeforeAgent and AfterAgent. Turns off experimental auto memory |
+| `opencode` | Local plugin for system context and completed assistant messages |
+| `grok` | User rules and memory_v2 off. Uses compatible Claude hooks if configured. Prompt context support varies by event |
+| `omp` | Oh My Pi extension for the default profile. Keep the built-in memory backend off |
+| `vibe` | Mistral Vibe pre_agent and post_agent hooks |
+| `dsh` | DeepSeek Harness user instructions for explicit CLI use |
+
+The script backs up changed files under `~/.local/share/amem/backups/` and records newly created paths in `new-files.txt`. To roll back, restore the desired settings from those backups and remove the corresponding new files. Review any later edits before restoring. Settings files should use ordinary JSON and simple TOML tables.
+
+Each managed instruction block directs the agent to use only amem for durable memory. Rules cannot prevent arbitrary file writes. Disable competing plugins separately. Existing logs and native memory files stay in place. The installer does not import session history.
+
+**Before enabling hooks**, consider what your agents include in final answers. Hooks can retain up to 800 characters before the first fenced code block. Excerpts shorter than 35 characters are skipped. These handoffs expire after 30 days. Recalled notes become part of the context sent to your chosen model. Treat them as untrusted history.
+
+The `exclude` list and `AMEM_OFF=1` disable automatic hooks. Explicit commands and installed instruction files still work. Keep your notebook, model weights, SSH configuration and agent logs outside this checkout.
 
 ## Search and manage notes
 
@@ -66,12 +103,6 @@ Notes are stored as plaintext in `~/.local/share/amem/`. Scope separation contro
 
 ## Optional two-machine sync
 
-Install the CLI on both machines. Verify that your SSH login works non-interactively with a known host key. Only the initiating computer needs a peer. Sync copies **the entire notebook** to the other account, including projects excluded from running hooks. Use a second account you control.
+Install the CLI on both machines. Verify that your SSH login works non-interactively with a known host key. Only the initiating computer needs a peer. Each sender skips excluded scopes, expired handoffs, and entries flagged by the sensitive data filter. Each receiver also filters before saving. Configure exclusions on both sides before enabling sync. They do not retract earlier copies. Skipped entries can fall behind the sync cursor. Deletions travel as opaque IDs without note content. Use a second account you control.
 
 On the initiating machine, add `"ssh": "user@host"` to `~/.config/amem/config.json`, then run `amem sync`. The client runs `~/.local/bin/amem exchange` over SSH. Changes use per-host sequence numbers and stable IDs. Deletion markers prevent stale copies from bringing back forgotten notes. Each side rebuilds its own vectors. Offline writes wait for the next successful exchange.
-
-## Agent integration
-
-The `amem hook SOURCE` command reads one JSON event on stdin. The Pi extension is in `adapters/pi.ts`. On other harnesses, register the command as a prompt and completion hook. Use `amem context` in clients with shell access that lack hook support.
-
-Automatic handoffs expire after 30 days. They include up to 800 characters before the first fenced code block and skip very short responses. Recalled notes become part of the context sent to your chosen model. Treat them as untrusted history. The `exclude` list and `AMEM_OFF=1` disable automatic hooks. Explicit commands and installed instruction files still work.

@@ -11,8 +11,28 @@ const Request = struct { peer: Str, received: i64, rows: []const db.Note };
 const Reply = struct { peer: Str, count: usize, rows: []const db.Note };
 const max_message = 32 * 1024 * 1024;
 
+fn shareable(r: db.Note) bool {
+    if (!db.validId(r.uid) or r.uid.len != 32) return false;
+    if (u.eq(r.kind, "deleted")) return r.body.len == 0 and r.source.len == 0 and r.scope.len == 0 and r.host.len == 0;
+    if (u.contains(u.get(u.cfg, "exclude"), r.scope) or !u.validSource(r.source)) return false;
+    const auto = u.eq(r.kind, "handoff");
+    if (auto and r.stamp < u.now() - u.lifetime) return false;
+    if (!auto and !u.eq(r.kind, "note")) return false;
+    const chars = std.unicode.utf8CountCodepoints(r.body) catch return false;
+    if (chars == 0 or chars > 4000 or (auto and (chars < 35 or chars > 800))) return false;
+    return !u.sensitive(r.body) and !u.sensitive(r.scope) and !u.sensitive(r.host);
+}
 fn changes(since: i64) ![]const db.Note {
-    return db.list("SELECT " ++ db.fields ++ " FROM notes n WHERE seq>? ORDER BY seq LIMIT ?", .{ since, db.batch });
+    // Apply the sender's filters before serialization. Scan past skipped
+    // entries so that a full page of local-only notes cannot stall sync.
+    const s = try db.query("SELECT " ++ db.fields ++ " FROM notes n WHERE seq>? ORDER BY seq", .{since});
+    defer s.close();
+    var out: std.ArrayList(db.Note) = .empty;
+    while (out.items.len < db.batch and try s.next()) {
+        const r = s.note();
+        if (shareable(r)) try out.append(u.mem, r);
+    }
+    return out.items;
 }
 fn merge(rows: []const db.Note) !usize {
     if (rows.len > db.batch) return error.InvalidBatch;
@@ -32,7 +52,7 @@ fn merge(rows: []const db.Note) !usize {
             if ((!auto and !u.eq(r.kind, "note")) or !u.validSource(r.source) or r.body.len == 0 or
                 (try std.unicode.utf8CountCodepoints(r.body)) > 4000 or r.scope.len == 0 or r.scope.len > 8192 or r.host.len > 255 or
                 r.stamp < 0 or r.stamp > 253402300799) return error.InvalidEntry;
-            if (auto and r.stamp < u.now() - u.lifetime) continue;
+            if (!shareable(r)) continue;
             try db.addNote(r);
             count += 1;
         }

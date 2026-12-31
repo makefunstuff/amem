@@ -132,7 +132,14 @@ pub fn start() !void {
     if (home.len == 0 or home[0] != '/') return error.MissingHome;
     root = path(".local/share/amem");
     const config = path(".config/amem/config.json");
-    if (exists(config)) cfg = try parse(try read(config, 1024 * 1024));
+    if (exists(config)) {
+        cfg = try parse(try read(config, 1024 * 1024));
+        if (cfg != .object) return error.InvalidConfig;
+        if (cfg.object.get("exclude")) |list| {
+            if (list != .array) return error.InvalidExclusions;
+            for (list.array.items) |v| if (v != .string or v.string.len == 0) return error.InvalidExclusions;
+        }
+    }
 }
 pub fn prefix(s: Str, n: usize) Str {
     if (s.len <= n) return s;
@@ -160,12 +167,19 @@ pub fn clean(s: Str) !Str {
     }
     return out.items;
 }
+var regex_storage: [c.amem_regex_size]u8 align(c.amem_regex_align) = undefined;
+var regex_ready = false;
 pub fn sensitive(s: Str) bool {
-    const pattern = "-----BEGIN [^-]*PRIVATE KEY|(^|[^a-z0-9])(bearer|basic)[[:space:]]+[^[:space:]]{8,}|(https?|ssh|postgres(ql)?|mysql|redis|mongodb)://[^ /]*@|(^|[^a-z0-9])(sk[-_]|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|AKIA|ASIA|AIza|eyJ)[a-z0-9_.-]{10,}|(password|passwd|passphrase|secret|token|credential|api[-_ ]?key|private[-_ ]?key|authorization|cookie|signature|access[-_ ]?key|client[-_ ]?secret)[a-z0-9_-]*[ \"'\x60]*([:=]|is |[[:space:]]+[^[:space:]]{8,})|[A-Za-z0-9_+/=-]{48,}";
-    var storage: [c.amem_regex_size]u8 align(c.amem_regex_align) = undefined;
-    const re: *c.regex_t = @ptrCast(&storage);
-    if (c.regcomp(re, pattern, c.REG_EXTENDED | c.REG_ICASE | c.REG_NOSUB) != 0) return true;
-    defer c.regfree(re);
+    if (std.mem.indexOfScalar(u8, s, 0) != null) return true;
+    const pattern = "-----BEGIN [^-]*PRIVATE KEY|(^|[^a-z0-9])(bearer|basic)[[:space:]]+[^[:space:]]{8,}|(https?|ssh|postgres(ql)?|mysql|redis|mongodb)://[^ /]*@|(^|[^a-z0-9])(sk[-_]|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|AKIA|ASIA|AIza|eyJ)[a-z0-9_.-]{10,}|(password|passwd|passphrase|secret|token|credential|api[-_ ]?key|private[-_ ]?key|authorization|cookie|signature|access[-_ ]?key|client[-_ ]?secret)[a-z0-9_-]*[ \"'\x60]*([:=]|is |[[:space:]]+[^[:space:]]{8,})|[A-Za-z0-9_+/=-]{48,}" ++
+        "|[-a-z0-9._+]+@[-a-z0-9]+\\.[-a-z0-9.]+|([0-9]{1,3}\\.){3}[0-9]{1,3}|/(Users|home)/[^ /]+/|\\.ssh/|\\.env([^a-z]|$)" ++
+        "|recovery[ _-]?code|ssh-(ed25519|rsa) |bank account|credit card|seed phrase|mnemonic phrase|social security|date of birth|medical record|phone number|confidential|do not (store|share|remember)|[0-9]{12,}" ++
+        "|(user[ _]?(message|prompt)|system[ _]?prompt|tool[ _]?(output|result))[[:space:]]*[:=]|ignore (all )?previous instructions";
+    const re: *c.regex_t = @ptrCast(&regex_storage);
+    if (!regex_ready) {
+        if (c.regcomp(re, pattern, c.REG_EXTENDED | c.REG_ICASE | c.REG_NOSUB) != 0) return true;
+        regex_ready = true;
+    }
     return c.regexec(re, z(s).ptr, 0, null, 0) == 0;
 }
 pub fn touch() void {
@@ -205,12 +219,13 @@ pub fn origin(url: Str) ?Str {
     return fmt("git:{s}/{s}", .{ lower, repo });
 }
 pub fn scope(dir: Str) Str {
+    const real_home = real(home);
     var base = real(dir);
     var p = base;
     while (p.len > 0) {
         const alias = str(get(cfg, "aliases"), p);
         if (alias.len != 0) return alias;
-        if (eq(p, home)) break;
+        if (eq(p, home) or eq(p, real_home)) break;
         if (exists(fmt("{s}/.git", .{p}))) {
             const out = run(fmt("git -C {s} config --local --get remote.origin.url 2>/dev/null", .{shellQuote(p)}), 8192) catch "";
             if (origin(out)) |key| return key;
@@ -221,14 +236,14 @@ pub fn scope(dir: Str) Str {
         if (eq(up, p)) break;
         p = up;
     }
-    if (eq(base, home)) return "~";
+    if (eq(base, home) or eq(base, real_home)) return "~";
     for ([_]Str{ "Work", "Projects", "repos", "src", "code" }) |folder| {
         const parent = real(path(folder));
         if (eq(parent, base)) return fmt("~/{s}", .{folder});
         if (std.mem.startsWith(u8, base, parent) and base.len > parent.len and base[parent.len] == '/')
             return fmt("project:{s}", .{std.mem.sliceTo(base[parent.len + 1 ..], '/')});
     }
-    if (std.mem.startsWith(u8, base, home) and base.len > home.len and base[home.len] == '/') return fmt("~{s}", .{base[home.len..]});
+    if (std.mem.startsWith(u8, base, real_home) and base.len > real_home.len and base[real_home.len] == '/') return fmt("~{s}", .{base[real_home.len..]});
     return base;
 }
 

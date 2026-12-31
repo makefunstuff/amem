@@ -95,10 +95,10 @@ pub fn run(agent: Str) !void {
     if (u.contains(u.get(u.cfg, "exclude"), project)) return;
     try db.open();
     defer db.close();
-    if (eq(event, "Stop") or eq(event, "SubagentStop") or eq(event, "AfterAgent")) {
+    if (eq(event, "Stop") or eq(event, "SubagentStop") or eq(event, "AfterAgent") or eq(event, "post_agent")) {
         const role = field(p, "agent_type", "agentType");
         if (eq(role, "prompt_suggestion") or eq(role, "btw")) return;
-        const body = if (eq(source, "agy")) try agyFinal(p) else if (eq(source, "gemini")) u.str(p, "prompt_response") else field(p, "last_assistant_message", "lastAssistantMessage");
+        const body = if (eq(source, "agy")) try agyFinal(p) else if (eq(source, "gemini")) u.str(p, "prompt_response") else if (eq(source, "vibe")) u.str(p, "response_text") else field(p, "last_assistant_message", "lastAssistantMessage");
         if (body.len > 0) {
             const id = db.save(project, source, body, true) catch |err| switch (err) {
                 error.PossibleSecret => return,
@@ -109,9 +109,10 @@ pub fn run(agent: Str) !void {
         if (eq(source, "gemini")) u.line("{}");
         return;
     }
-    if (!eq(event, "PreInvocation") and !eq(event, "UserPromptSubmit") and !eq(event, "SessionStart") and !eq(event, "SubagentStart") and !eq(event, "BeforeAgent")) return;
+    if (!eq(event, "PreInvocation") and !eq(event, "UserPromptSubmit") and !eq(event, "SessionStart") and !eq(event, "SubagentStart") and !eq(event, "BeforeAgent") and !eq(event, "pre_agent")) return;
     const msg = try context(project, field(p, "prompt", "lastUserInput"));
-    if (eq(source, "pi") or eq(source, "opencode")) return u.line(msg);
+    if (eq(source, "vibe")) return u.line(try u.json(.{ .hook_specific_output = .{ .additional_context = msg } }));
+    if (eq(source, "pi") or eq(source, "opencode") or eq(source, "omp")) return u.line(msg);
     if (eq(source, "agy")) return u.line(try u.json(.{ .injectSteps = .{.{ .systemMessage = .{ .systemMessage = msg } }} }));
     u.line(try u.json(.{ .hookSpecificOutput = .{ .hookEventName = event, .additionalContext = msg } }));
 }

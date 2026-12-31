@@ -26,10 +26,13 @@ test -z "$("$bin" search engine)"
 if "$bin" forget "$id" 2>/dev/null; then exit 1; fi
 "$bin" add 'Sourdough bread needs flour and water.' >/dev/null
 cd ../demo
-for name in pi codex claude grok opencode; do
+for name in pi codex claude grok opencode omp; do
     echo '{"hook_event_name":"UserPromptSubmit","prompt":"engine"}' | "$bin" hook "$name" | grep -q "$id"
 done
 echo '{"hookEventName":"PreInvocation"}' | "$bin" hook agy | grep -q injectSteps
+echo '{"hook_event_name":"pre_agent"}' | "$bin" hook vibe | grep -q additional_context
+echo '{"hook_event_name":"post_agent","response_text":"Repaired the turbine mounting and validated clearance."}' | "$bin" hook vibe
+"$bin" search turbine | grep -q "vibe@"
 echo '{"hook_event_name":"BeforeAgent"}' | "$bin" hook gemini | grep -q additionalContext
 echo '{"hook_event_name":"SubagentStop","last_assistant_message":"The steering system has been completely redesigned.\\n~~~\\nskipblock"}' | "$bin" hook claude
 "$bin" search steering | grep -q "handoff"
@@ -38,6 +41,8 @@ echo '{"hook_event_name":"Stop","last_assistant_message":"This is a very long me
 test -z "$("$bin" search password)"
 echo '{"exclude":["project:demo"]}' > "$HOME/.config/amem/config.json"
 test -z "$(echo '{"hook_event_name":"UserPromptSubmit"}' | "$bin" hook pi)"
+if echo '{"peer":"","received":0,"rows":[]}' | "$bin" exchange | grep -q 'engine'; then exit 1; fi
+echo '{"peer":"","received":0,"rows":[]}' | "$bin" exchange | grep -q 'metric'
 echo '{}' > "$HOME/.config/amem/config.json"
 test -z "$(echo '{"hook_event_name":"UserPromptSubmit"}' | AMEM_OFF=1 "$bin" hook pi)"
 log="$dir/.gemini/antigravity-cli/brain/sample/.system_generated/logs/transcript.jsonl"
@@ -50,6 +55,7 @@ row='"uid":"0123456789abcdef0123456789abcdef","stamp":123,"scope":"project:demo"
 send() {
     printf '{"peer":"","received":0,"rows":[{"seq":1,%s,"kind":"%s","body":"%s"}]}\n' "$row" "$1" "$2" | "$bin" exchange
 }
+send note "password: sample" | grep -q '"count":0'
 send note "tire pressure" | grep -q '"count":1'
 send note "tire pressure" | grep -q '"count":0'
 "$bin" search pressure | grep -q tire

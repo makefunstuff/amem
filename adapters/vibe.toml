@@ -1,0 +1,11 @@
+[[hooks]]
+name = "amem-recall"
+type = "pre_agent"
+command = '"$HOME/.local/bin/amem" hook vibe'
+timeout = 6.0
+
+[[hooks]]
+name = "amem-handoff"
+type = "post_agent"
+command = '"$HOME/.local/bin/amem" hook vibe'
+timeout = 6.0
